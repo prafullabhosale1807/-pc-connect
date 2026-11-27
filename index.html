@@ -67,6 +67,11 @@
         </div>
         <button class="secondary" id="resetConnection">Reset</button>
       </div>
+      <div class="transfer-actions">
+        <button class="secondary" id="pauseTransfer" disabled>Pause transfer</button>
+        <span class="small" id="transferRunState">Pause and resume controls become available during a transfer.</span>
+      </div>
+      <p class="background-note" id="backgroundInfo">You can switch tabs while transferring. Do not close this tab or let the laptop sleep; browser transfers cannot continue after shutdown or tab closure.</p>
       <div class="progress-line"><div id="progressFill"></div></div>
       <div class="progress-meta">
         <span id="progressText">Waiting for connection</span>

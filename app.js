@@ -18,10 +18,22 @@ let lastSpeedAt = 0;
 let lastSpeedBytes = 0;
 let senderBusy = false;
 let receiverBusy = false;
+let transferActive = false;
+let transferPaused = false;
+let pauseRequestPending = false;
+let pauseWaiters = [];
 let messageQueue = Promise.resolve();
 
 function setActivity(message) { $("activity").textContent = message; }
 function setConnection(message) { $("connectionState").textContent = message; }
+function updateDocumentTitle() {
+  if (!transferActive) {
+    document.title = "PC Connect — Direct Folder Transfer";
+    return;
+  }
+  const pct = transferTotal ? Math.min(100, Math.floor(transferredBytes * 100 / transferTotal)) : 0;
+  document.title = `${transferPaused ? "Paused" : "Transferring"} ${pct}% — PC Connect`;
+}
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes)) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -42,10 +54,78 @@ function updateProgress() {
     lastSpeedAt = now;
     lastSpeedBytes = transferredBytes;
   }
+  updateDocumentTitle();
 }
 function setButtonsConnected(connected) {
   $("chooseSend").disabled = !connected || senderBusy;
   $("sendFolder").disabled = !connected || !sendHandle || senderBusy;
+  updateTransferControls();
+}
+function updateTransferControls() {
+  const canControl = transferActive && channel && channel.readyState === "open";
+  const button = $("pauseTransfer");
+  button.disabled = !canControl || pauseRequestPending;
+  button.textContent = transferPaused ? "Resume transfer" : "Pause transfer";
+  if (!transferActive) {
+    $("transferRunState").textContent = "Pause and resume controls become available during a transfer.";
+  } else if (pauseRequestPending) {
+    $("transferRunState").textContent = "Waiting for the other laptop to confirm...";
+  } else if (transferPaused) {
+    $("transferRunState").textContent = "Transfer paused on both laptops.";
+  } else {
+    $("transferRunState").textContent = document.hidden
+      ? "Transfer is running in the background. Keep this tab open and the laptop awake."
+      : "Transfer is running. You can switch to another tab.";
+  }
+  updateBackgroundInfo();
+  updateDocumentTitle();
+}
+function updateBackgroundInfo() {
+  const info = $("backgroundInfo");
+  if (!info) return;
+  info.textContent = document.hidden && transferActive
+    ? "Background mode: PC Connect is still open in another tab. Keep the browser running and prevent Windows from sleeping."
+    : "You can switch tabs while transferring. Do not close this tab or let the laptop sleep; browser transfers cannot continue after shutdown or tab closure.";
+}
+function setPausedState(paused, announce = false) {
+  transferPaused = Boolean(paused);
+  if (!transferPaused) {
+    const waiters = pauseWaiters;
+    pauseWaiters = [];
+    waiters.forEach(resolve => resolve());
+  }
+  pauseRequestPending = false;
+  updateTransferControls();
+  if (announce && channel && channel.readyState === "open") {
+    sendControl({ type: "transfer-state", paused: transferPaused });
+  }
+}
+async function waitIfPaused() {
+  while (transferPaused) {
+    await new Promise(resolve => pauseWaiters.push(resolve));
+    if (!channel || channel.readyState !== "open") throw new Error("Connection closed while paused.");
+  }
+}
+function toggleTransferPause() {
+  if (!transferActive || !channel || channel.readyState !== "open") return;
+  const desired = !transferPaused;
+  if (senderBusy) {
+    setPausedState(desired, true);
+    setActivity(desired ? "Transfer paused. Click Resume transfer to continue." : "Transfer resumed.");
+    return;
+  }
+  if (receiverBusy) {
+    pauseRequestPending = true;
+    updateTransferControls();
+    setActivity(desired ? "Pause requested from the sending laptop..." : "Resume requested from the sending laptop...");
+    try {
+      sendControl({ type: "pause-request", paused: desired });
+    } catch (err) {
+      pauseRequestPending = false;
+      updateTransferControls();
+      setActivity("Could not send pause request: " + err.message);
+    }
+  }
 }
 function waitForIceGathering(peer) {
   if (peer.iceGatheringState === "complete") return Promise.resolve();
@@ -122,11 +202,29 @@ async function handleIncoming(data) {
     return;
   }
   const msg = JSON.parse(data);
+  if (msg.type === "pause-request") {
+    if (senderBusy) {
+      setPausedState(Boolean(msg.paused), true);
+      setActivity(transferPaused ? "Transfer paused by the receiving laptop." : "Transfer resumed by the receiving laptop.");
+    } else {
+      sendControl({ type: "transfer-state", paused: false });
+    }
+    return;
+  }
+  if (msg.type === "transfer-state") {
+    setPausedState(Boolean(msg.paused), false);
+    setActivity(transferPaused ? "Transfer paused on both laptops." : "Transfer resumed.");
+    return;
+  }
   if (msg.type === "manifest") {
     if (!receiveHandle) throw new Error("Choose a receive destination before accepting a transfer.");
     if (!Array.isArray(msg.entries) || msg.entries.length > 150000) throw new Error("Folder has too many items.");
     transferTotal = Number(msg.totalBytes) || 0;
     transferredBytes = 0;
+    receiverBusy = true;
+    transferActive = true;
+    setPausedState(false, false);
+    updateTransferControls();
     receivingRoot = await receiveHandle.getDirectoryHandle(cleanName(msg.folder), { create: true });
     $("totalSize").textContent = formatBytes(transferTotal);
     updateProgress();
@@ -162,6 +260,9 @@ async function handleIncoming(data) {
     setActivity("Folder transfer completed. Your files are saved in the selected destination.");
     sendControl({ type: "complete-ack" });
     receiverBusy = false;
+    transferActive = false;
+    setPausedState(false, false);
+    updateTransferControls();
     return;
   }
   if (msg.type === "error") throw new Error(msg.message || "Sender reported an error.");
@@ -269,7 +370,10 @@ async function sendFolderNow() {
   if (!sendHandle || !channel || channel.readyState !== "open") return;
   if (senderBusy) return;
   senderBusy = true;
+  transferActive = false;
+  setPausedState(false, false);
   $("sendFolder").disabled = true;
+  updateTransferControls();
   try {
     setActivity("Scanning folder. Large folders may take a little while...");
     const { entries, totalBytes } = await collectEntries(sendHandle);
@@ -294,7 +398,10 @@ async function sendFolderNow() {
     sendControl(manifest);
     setActivity("Waiting for receiver to prepare the destination...");
     await manifestAck;
+    transferActive = true;
+    updateTransferControls();
     for (const entry of entries) {
+      await waitIfPaused();
       if (entry.type === "directory") {
         sendControl({ type: "directory", path: entry.path });
         continue;
@@ -306,6 +413,7 @@ async function sendFolderNow() {
         const { value, done } = await reader.read();
         if (done) break;
         for (let offset = 0; offset < value.byteLength; offset += CHUNK_SIZE) {
+          await waitIfPaused();
           await waitForBuffer();
           const chunk = value.subarray(offset, Math.min(offset + CHUNK_SIZE, value.byteLength));
           channel.send(chunk);
@@ -320,6 +428,9 @@ async function sendFolderNow() {
     const completionAck = waitForControl("complete-ack", 30000);
     sendControl({ type: "transfer-complete" });
     await completionAck;
+    transferActive = false;
+    setPausedState(false, false);
+    updateTransferControls();
     setActivity("Transfer completed successfully.");
   } catch (err) {
     console.error(err);
@@ -328,6 +439,8 @@ async function sendFolderNow() {
     alert("Transfer stopped: " + err.message);
   } finally {
     senderBusy = false;
+    transferActive = false;
+    setPausedState(false, false);
     setButtonsConnected(channel && channel.readyState === "open");
   }
 }
@@ -363,6 +476,8 @@ function resetConnection() {
   if (pc) pc.close();
   pc = null; channel = null; receivingRoot = null; currentWritable = null;
   sendHandle = null; senderBusy = false; receiverBusy = false;
+  transferActive = false; transferPaused = false; pauseRequestPending = false;
+  pauseWaiters.forEach(resolve => resolve()); pauseWaiters = [];
   $("sendFolderName").textContent = "No folder selected";
   $("offerOutput").value = ""; $("answerInput").value = "";
   $("offerInput").value = ""; $("answerOutput").value = "";
@@ -371,6 +486,7 @@ function resetConnection() {
   $("progressFill").style.width = "0%"; $("progressPercent").textContent = "0%";
   $("transferred").textContent = "0 B"; $("totalSize").textContent = "—"; $("speed").textContent = "—";
   setConnection("Not connected"); setActivity("Connection reset. Start again.");
+  updateTransferControls();
 }
 $("chooseReceive").addEventListener("click", () => chooseReceiveFolder().catch(e => alert(e.message)));
 $("createOffer").addEventListener("click", createOffer);
@@ -380,7 +496,16 @@ $("copyOffer").addEventListener("click", () => copyText("offerOutput"));
 $("copyAnswer").addEventListener("click", () => copyText("answerOutput"));
 $("chooseSend").addEventListener("click", () => chooseSendFolder().catch(e => alert(e.message)));
 $("sendFolder").addEventListener("click", sendFolderNow);
+$("pauseTransfer").addEventListener("click", toggleTransferPause);
 $("resetConnection").addEventListener("click", resetConnection);
+document.addEventListener("visibilitychange", updateTransferControls);
+window.addEventListener("beforeunload", (event) => {
+  if (transferActive) {
+    event.preventDefault();
+    event.returnValue = "A PC Connect transfer is still active.";
+  }
+});
+updateTransferControls();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(console.warn));

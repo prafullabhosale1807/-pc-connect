@@ -33,3 +33,9 @@ button:not(:disabled):hover{filter:brightness(1.12);transform:translateY(-1px)}
 #activity{color:#b8c8d9;line-height:1.5}
 footer{color:#8fa3b9;font-size:11px;line-height:1.6;margin-top:18px}.warning{color:#e4c58c}
 @media(max-width:760px){.grid{grid-template-columns:1fr}.shell{padding:18px 12px 32px}.topbar{align-items:flex-start}.pill{font-size:10px;padding:6px 8px}.stats{grid-template-columns:1fr 1fr 1fr}.panel{padding:16px}}
+
+.transfer-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 8px}
+.transfer-actions .small{margin:0}
+.background-note{margin:0 0 14px;color:#9eb4ca;font-size:11px;line-height:1.5}
+#pauseTransfer{min-width:150px}
+@media(max-width:520px){.transfer-actions{align-items:stretch;flex-direction:column}.transfer-actions button{width:100%}}

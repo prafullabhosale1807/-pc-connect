@@ -1,4 +1,4 @@
-const CACHE = "pc-connect-v1";
+const CACHE = "pc-connect-v2";
 const ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));

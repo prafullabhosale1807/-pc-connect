@@ -35,16 +35,26 @@ HOW TO CONNECT
    - Copy the answer text and send it back.
 6. On the receiving laptop, paste the answer and click Connect to sender.
 7. Once Connected appears, sender selects a folder and clicks Send selected folder.
-8. Keep both browsers open and prevent both laptops from sleeping.
+8. Keep both browsers open and prevent both laptops from sleeping. You can
+   switch to another browser tab; the transfer status remains visible when you
+   return. Use Pause/Resume from either laptop to coordinate stopping the sender.
 
 IMPORTANT
 - Manual offer/answer exchange is the signaling method. The connection strings
   contain network details; share them privately and only with the intended peer.
 - This prototype has no STUN/TURN fallback, automatic discovery, resumable
-  transfers, or independently implemented file hash verification.
+  transfers after a connection drops, or independently implemented file hash
+  verification. Pause/resume works only while the current peer connection stays
+  open; it does not preserve a transfer across a browser restart.
 - WebRTC data channels are encrypted in transit using DTLS.
 - It is not guaranteed to work on every Windows hotspot, Wi-Fi adapter or
   firewall configuration. Test with a small folder first.
+- Background-tab receiving is supported while the PC Connect tab and browser
+  remain open, but browser/OS scheduling can still slow or suspend background
+  work. It cannot continue after closing the tab/browser, shutting down, or
+  allowing the laptop to sleep. Keep Windows awake during large transfers.
+- Pause/Resume is coordinated between sender and receiver. It is not a
+  reconnect/resume feature: if Wi-Fi or WebRTC disconnects, start a new transfer.
 - 100 GB transfers may take a long time and are vulnerable to sleep, browser
   shutdown, hotspot timeout and connection loss.
 - File System Access API browser support varies. Use current Chrome or Edge.
