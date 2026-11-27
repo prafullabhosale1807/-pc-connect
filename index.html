@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>PC Connect — Direct Folder Transfer</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark">PC</div>
+      <div>
+        <h1>PC Connect</h1>
+        <p>Direct, private PC-to-PC folder transfer</p>
+      </div>
+      <span class="pill" id="connectionState">Not connected</span>
+    </header>
+
+    <section class="notice">
+      <strong>Local connection required.</strong>
+      Connect both laptops to the same Wi-Fi hotspot (one laptop can create it).
+      Internet is not needed for the transfer. Both browsers must stay open.
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <div class="step">01 · RECEIVE</div>
+        <h2>Receive a folder</h2>
+        <p class="muted">Use this on the laptop that will receive the files.</p>
+        <label for="receiveFolder">Save incoming folder inside</label>
+        <button class="secondary full" id="chooseReceive">Choose destination folder</button>
+        <div class="small" id="receiveFolderName">No destination selected</div>
+        <button class="primary full" id="createOffer">Create connection offer</button>
+        <label for="offerOutput">Your connection offer</label>
+        <textarea id="offerOutput" rows="5" placeholder="Your offer will appear here..." readonly></textarea>
+        <button class="secondary full" id="copyOffer" disabled>Copy offer</button>
+        <label for="answerInput">Paste your friend's answer here</label>
+        <textarea id="answerInput" rows="5" placeholder="Paste answer from sender..."></textarea>
+        <button class="primary full" id="applyAnswer" disabled>Connect to sender</button>
+      </article>
+
+      <article class="panel">
+        <div class="step">02 · SEND</div>
+        <h2>Send a folder</h2>
+        <p class="muted">Use this on the laptop that has the folder.</p>
+        <label for="offerInput">Paste the receiver's offer here</label>
+        <textarea id="offerInput" rows="5" placeholder="Paste offer from receiver..."></textarea>
+        <button class="primary full" id="createAnswer">Create answer</button>
+        <label for="answerOutput">Your connection answer</label>
+        <textarea id="answerOutput" rows="5" placeholder="Your answer will appear here..." readonly></textarea>
+        <button class="secondary full" id="copyAnswer" disabled>Copy answer</button>
+        <div class="divider"></div>
+        <button class="secondary full" id="chooseSend" disabled>Select folder to send</button>
+        <div class="small" id="sendFolderName">No folder selected</div>
+        <button class="primary full" id="sendFolder" disabled>Send selected folder</button>
+      </article>
+    </section>
+
+    <section class="panel transfer">
+      <div class="transfer-head">
+        <div>
+          <div class="step">03 · TRANSFER STATUS</div>
+          <h2>Transfer activity</h2>
+        </div>
+        <button class="secondary" id="resetConnection">Reset</button>
+      </div>
+      <div class="progress-line"><div id="progressFill"></div></div>
+      <div class="progress-meta">
+        <span id="progressText">Waiting for connection</span>
+        <strong id="progressPercent">0%</strong>
+      </div>
+      <div class="stats">
+        <div><span>Transferred</span><strong id="transferred">0 B</strong></div>
+        <div><span>Total size</span><strong id="totalSize">—</strong></div>
+        <div><span>Speed</span><strong id="speed">—</strong></div>
+      </div>
+      <p class="small" id="activity" role="status">Choose Receive or Send and follow the steps above.</p>
+    </section>
+
+    <footer>
+      <p>PC Connect is a browser prototype. Data is sent through an encrypted WebRTC data channel directly between the two browsers. No files are uploaded to GitHub.</p>
+      <p class="warning">Keep both devices on a trusted private hotspot. Do not share connection codes publicly. Large transfers can fail if either laptop sleeps or the browser closes.</p>
+    </footer>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "PC Connect — Direct Folder Transfer",
+  "short_name": "PC Connect",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c1422",
+  "theme_color": "#101827",
+  "description": "Direct peer-to-peer folder transfer over a local Wi-Fi connection."
+}
